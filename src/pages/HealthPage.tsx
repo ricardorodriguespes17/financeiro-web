@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiFetch, setToken } from '../lib/api';
+import MonthNavigator from '../components/MonthNavigator';
+import type { Month } from '../components/MonthNavigator';
 
 interface HealthResponse {
   status: string;
@@ -14,6 +16,7 @@ type Estado =
 export default function HealthPage() {
   const navigate = useNavigate();
   const [estado, setEstado] = useState<Estado>({ situacao: 'carregando' });
+  const [mesAberto, setMesAberto] = useState<Month | null>(null);
 
   useEffect(() => {
     apiFetch('/health')
@@ -37,6 +40,12 @@ export default function HealthPage() {
   return (
     <main>
       <h1>Gestor Financeiro</h1>
+      <MonthNavigator onChange={setMesAberto} />
+      {mesAberto !== null && (
+        <p>
+          Mês carregado: {mesAberto.month}/{mesAberto.year}
+        </p>
+      )}
       <p>Tela de verificação da tarefa 5.1 (setup) — consome /health da API.</p>
       {estado.situacao === 'carregando' && <p>Consultando a API…</p>}
       {estado.situacao === 'sucesso' && (
