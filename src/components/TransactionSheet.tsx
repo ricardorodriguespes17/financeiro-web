@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { apiFetch } from '../lib/api';
+import { trackEvent } from '../lib/events';
 import MoneyInput from './MoneyInput';
 import type { Month } from './MonthNavigator';
 import type { Transaction } from './TransactionList';
@@ -72,6 +73,20 @@ export default function TransactionSheet({
   const [fixo, setFixo] = useState(transaction?.isFixed ?? false);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+
+  // Medição do lançamento rápido (tarefa 6.3): só a criação conta, a edição
+  // não é lançamento rápido. O horário de abertura é fixado uma única vez.
+  const aberturaMsRef = useRef<number | null>(null);
+  const medicaoRef = useRef({ aberto: false, salvo: false });
+
+  useEffect(() => {
+    if (editando || medicaoRef.current.aberto) {
+      return;
+    }
+    medicaoRef.current.aberto = true;
+    aberturaMsRef.current = Date.now();
+    trackEvent('quickEntryOpened');
+  }, [editando]);
 
   useEffect(() => {
     let active = true;
@@ -166,6 +181,13 @@ export default function TransactionSheet({
         return;
       }
 
+      // Medição (tarefa 6.3): o lançamento foi salvo. O evento não é esperado
+      // e vai antes do ajuste opcional de Status, para não atrasar nada.
+      medicaoRef.current.salvo = true;
+      if (aberturaMsRef.current !== null) {
+        trackEvent('quickEntrySaved', Date.now() - aberturaMsRef.current);
+      }
+
       // A criação pela API é sempre PENDENTE; para "Pago" o status é
       // atualizado logo em seguida pela própria API.
       if (status === 'PAGO') {
@@ -194,8 +216,17 @@ export default function TransactionSheet({
     }
   }
 
+  // Fechar sem salvar conta como abandono — só na criação, que é o fluxo
+  // medido. Se o lançamento já foi salvo, fechar não gera evento.
+  function fechar() {
+    if (!editando && !medicaoRef.current.salvo) {
+      trackEvent('quickEntryAbandoned');
+    }
+    onClose();
+  }
+
   return (
-    <div className="sheet-backdrop" onClick={onClose}>
+    <div className="sheet-backdrop" onClick={fechar}>
       <div
         className="sheet"
         role="dialog"
@@ -205,7 +236,7 @@ export default function TransactionSheet({
       >
         <header className="sheet__header">
           <h2>{editando ? 'Editar movimentação' : 'Nova movimentação'}</h2>
-          <button type="button" onClick={onClose} aria-label="Fechar">
+          <button type="button" onClick={fechar} aria-label="Fechar">
             ×
           </button>
         </header>
