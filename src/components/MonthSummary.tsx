@@ -71,7 +71,10 @@ export default function MonthSummary({ month, refreshKey }: ResumoProps) {
       <h2>Resumo</h2>
       {estado.situacao === 'carregando' && <p>Carregando resumo…</p>}
       {estado.situacao === 'erro' && (
-        <p role="alert">Não foi possível carregar o resumo do mês.</p>
+        <p role="alert">
+          Não foi possível carregar o resumo do mês. Verifique a conexão e tente
+          novamente.
+        </p>
       )}
       {estado.situacao === 'sucesso' && (
         <dl>

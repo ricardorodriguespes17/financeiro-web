@@ -202,7 +202,10 @@ export default function TransactionList({
       {erroAcao !== null && <p role="alert">{erroAcao}</p>}
       {estado.situacao === 'carregando' && <p>Carregando lançamentos…</p>}
       {estado.situacao === 'erro' && (
-        <p role="alert">Não foi possível carregar os lançamentos.</p>
+        <p role="alert">
+          Não foi possível carregar os lançamentos. Verifique a conexão e tente
+          novamente.
+        </p>
       )}
       {estado.situacao === 'sucesso' &&
         (estado.grupos.length === 0 ? (
