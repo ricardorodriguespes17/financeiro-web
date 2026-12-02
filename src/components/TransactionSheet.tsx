@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { apiFetch } from '../lib/api';
 import MoneyInput from './MoneyInput';
 import type { Month } from './MonthNavigator';
+import type { Transaction } from './TransactionList';
 
 interface Category {
   id: string;
@@ -11,6 +12,8 @@ interface Category {
 
 interface TransactionSheetProps {
   month: Month;
+  /** Lançamento em edição; ausente significa criação. */
+  transaction?: Transaction;
   onClose: () => void;
   onSaved: () => void;
 }
@@ -42,16 +45,31 @@ interface ApiErrorBody {
 
 // Folha de lançamento rápido (wireframe da tarefa 5.7): Despesa em 3 toques
 // (valor, Categoria, Salvar) e Receita em 2 (valor, Salvar).
-export default function TransactionSheet({ month, onClose, onSaved }: TransactionSheetProps) {
-  const [tipo, setTipo] = useState<Tipo>('DESPESA');
-  const [valorCents, setValorCents] = useState(0);
-  const [categoriaId, setCategoriaId] = useState<string | null>(null);
+// Na edição (tarefa 5.8) reaproveita o mesmo formulário, com o tipo travado:
+// não é possível trocar Despesa por Receita (a API rejeita com 400).
+export default function TransactionSheet({
+  month,
+  transaction,
+  onClose,
+  onSaved,
+}: TransactionSheetProps) {
+  const editando = transaction !== undefined;
+
+  const [tipo, setTipo] = useState<Tipo>(transaction?.type ?? 'DESPESA');
+  const [valorCents, setValorCents] = useState(transaction?.amountCents ?? 0);
+  const [categoriaId, setCategoriaId] = useState<string | null>(
+    transaction?.category?.id ?? null,
+  );
   const [categorias, setCategorias] = useState<Category[] | null>(null);
-  const [detalhesAbertos, setDetalhesAbertos] = useState(false);
-  const [dia, setDia] = useState(() => String(diaPadrao(month)));
+  const [detalhesAbertos, setDetalhesAbertos] = useState(editando);
+  const [dia, setDia] = useState(() =>
+    String(transaction?.day ?? diaPadrao(month)),
+  );
   const [formaPagamento, setFormaPagamento] = useState('');
-  const [status, setStatus] = useState<Status>('PENDENTE');
-  const [fixo, setFixo] = useState(false);
+  const [status, setStatus] = useState<Status>(
+    transaction?.status ?? 'PENDENTE',
+  );
+  const [fixo, setFixo] = useState(transaction?.isFixed ?? false);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -82,6 +100,10 @@ export default function TransactionSheet({ month, onClose, onSaved }: Transactio
   const salvavel =
     valorCents > 0 && (tipo === 'RECEITA' || categoriaId !== null);
 
+  function falha(resStatus: number, body: ApiErrorBody | null): void {
+    setErro(body?.error?.message ?? `Falha ao salvar (HTTP ${resStatus}).`);
+  }
+
   async function salvar(evento: FormEvent) {
     evento.preventDefault();
     if (!salvavel || salvando) {
@@ -90,11 +112,45 @@ export default function TransactionSheet({ month, onClose, onSaved }: Transactio
     setErro(null);
     setSalvando(true);
     try {
+      if (editando) {
+        // A edição vai num único PUT. O tipo não é enviado (é imutável).
+        // A forma de pagamento só é enviada se escolhida: o GET de
+        // lançamentos não a devolve, então não dá para exibir a atual.
+        const corpo = {
+          amountCents: valorCents,
+          day: Number(dia),
+          status,
+          isFixed: fixo,
+          ...(tipo === 'DESPESA' && categoriaId !== null
+            ? { categoryId: categoriaId }
+            : {}),
+          ...(tipo === 'DESPESA' && formaPagamento !== ''
+            ? { paymentMethod: formaPagamento }
+            : {}),
+        };
+        const res = await apiFetch(
+          `/api/v1/transactions/${transaction.id}`,
+          {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(corpo),
+          },
+        );
+        if (res.status !== 200) {
+          falha(res.status, (await res.json().catch(() => null)) as ApiErrorBody | null);
+          return;
+        }
+        onSaved();
+        return;
+      }
+
       const corpo = {
         type: tipo,
         amountCents: valorCents,
         day: Number(dia),
-        ...(tipo === 'DESPESA' && categoriaId !== null ? { categoryId: categoriaId } : {}),
+        ...(tipo === 'DESPESA' && categoriaId !== null
+          ? { categoryId: categoriaId }
+          : {}),
         ...(tipo === 'DESPESA' && formaPagamento !== ''
           ? { paymentMethod: formaPagamento }
           : {}),
@@ -106,8 +162,7 @@ export default function TransactionSheet({ month, onClose, onSaved }: Transactio
         body: JSON.stringify(corpo),
       });
       if (res.status !== 201) {
-        const body = (await res.json().catch(() => null)) as ApiErrorBody | null;
-        setErro(body?.error?.message ?? `Falha ao salvar (HTTP ${res.status}).`);
+        falha(res.status, (await res.json().catch(() => null)) as ApiErrorBody | null);
         return;
       }
 
@@ -115,11 +170,14 @@ export default function TransactionSheet({ month, onClose, onSaved }: Transactio
       // atualizado logo em seguida pela própria API.
       if (status === 'PAGO') {
         const criado = (await res.json()) as { data: { id: string } };
-        const resStatus = await apiFetch(`/api/v1/transactions/${criado.data.id}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ status: 'PAGO' }),
-        });
+        const resStatus = await apiFetch(
+          `/api/v1/transactions/${criado.data.id}`,
+          {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: 'PAGO' }),
+          },
+        );
         if (resStatus.status !== 200) {
           // O lançamento já existe como Pendente; fecha e atualiza a lista
           // para o usuário ver o estado real.
@@ -142,32 +200,38 @@ export default function TransactionSheet({ month, onClose, onSaved }: Transactio
         className="sheet"
         role="dialog"
         aria-modal="true"
-        aria-label="Nova movimentação"
+        aria-label={editando ? 'Editar movimentação' : 'Nova movimentação'}
         onClick={(e) => e.stopPropagation()}
       >
         <header className="sheet__header">
-          <h2>Nova movimentação</h2>
+          <h2>{editando ? 'Editar movimentação' : 'Nova movimentação'}</h2>
           <button type="button" onClick={onClose} aria-label="Fechar">
             ×
           </button>
         </header>
         <form onSubmit={salvar}>
-          <div className="sheet__tipo" role="group" aria-label="Tipo">
-            <button
-              type="button"
-              aria-pressed={tipo === 'DESPESA'}
-              onClick={() => setTipo('DESPESA')}
-            >
-              Despesa
-            </button>
-            <button
-              type="button"
-              aria-pressed={tipo === 'RECEITA'}
-              onClick={() => setTipo('RECEITA')}
-            >
-              Receita
-            </button>
-          </div>
+          {editando ? (
+            <p className="sheet__tipo-fixo">
+              {tipo === 'DESPESA' ? 'Despesa' : 'Receita'}
+            </p>
+          ) : (
+            <div className="sheet__tipo" role="group" aria-label="Tipo">
+              <button
+                type="button"
+                aria-pressed={tipo === 'DESPESA'}
+                onClick={() => setTipo('DESPESA')}
+              >
+                Despesa
+              </button>
+              <button
+                type="button"
+                aria-pressed={tipo === 'RECEITA'}
+                onClick={() => setTipo('RECEITA')}
+              >
+                Receita
+              </button>
+            </div>
+          )}
 
           <MoneyInput
             valueCents={valorCents}

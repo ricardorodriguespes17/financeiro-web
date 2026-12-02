@@ -9,7 +9,7 @@ interface Category {
 }
 
 // Formato exato do GET /api/v1/months/:year/:month/transactions.
-interface Transaction {
+export interface Transaction {
   id: string;
   day: number;
   amountCents: number;
@@ -25,6 +25,10 @@ interface TransactionListProps {
   /** Incrementado pelo pai para recarregar a lista após criar, editar,
    * excluir ou mudar o Status de um lançamento. */
   refreshKey: number;
+  /** Abre o formulário de edição para o lançamento escolhido. */
+  onEdit: (transaction: Transaction) => void;
+  /** Chamado após editar/excluir/altear Status para o pai recarregar tudo. */
+  onChanged: () => void;
 }
 
 type Grupo = { day: number; items: Transaction[] };
@@ -54,11 +58,19 @@ function agruparPorDia(transactions: Transaction[]): Grupo[] {
 
 // Lista de lançamentos do mês. O filtro por Categoria repassa o
 // `categoryId` à API, que já devolve só Despesas da categoria escolhida.
-export default function TransactionList({ month, refreshKey }: TransactionListProps) {
+// Cada linha permite alternar Status (um toque), editar e excluir.
+export default function TransactionList({
+  month,
+  refreshKey,
+  onEdit,
+  onChanged,
+}: TransactionListProps) {
   const [estado, setEstado] = useState<Estado>({ situacao: 'carregando' });
   const [categorias, setCategorias] = useState<Category[] | null>(null);
   const [erroCategorias, setErroCategorias] = useState(false);
   const [filtroCategoria, setFiltroCategoria] = useState('');
+  const [acaoEmAndamento, setAcaoEmAndamento] = useState<string | null>(null);
+  const [erroAcao, setErroAcao] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -119,6 +131,52 @@ export default function TransactionList({ month, refreshKey }: TransactionListPr
     };
   }, [month.year, month.month, refreshKey, filtroCategoria]);
 
+  // Alternar Status: um único toque na própria lista.
+  async function alternarStatus(transaction: Transaction) {
+    setErroAcao(null);
+    setAcaoEmAndamento(transaction.id);
+    try {
+      const res = await apiFetch(`/api/v1/transactions/${transaction.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          status: transaction.status === 'PAGO' ? 'PENDENTE' : 'PAGO',
+        }),
+      });
+      if (res.status !== 200) {
+        setErroAcao('Não foi possível alterar o Status do lançamento.');
+        return;
+      }
+      onChanged();
+    } catch {
+      setErroAcao('Não foi possível conectar à API.');
+    } finally {
+      setAcaoEmAndamento(null);
+    }
+  }
+
+  async function excluir(transaction: Transaction) {
+    if (!window.confirm('Excluir este lançamento?')) {
+      return;
+    }
+    setErroAcao(null);
+    setAcaoEmAndamento(transaction.id);
+    try {
+      const res = await apiFetch(`/api/v1/transactions/${transaction.id}`, {
+        method: 'DELETE',
+      });
+      if (res.status !== 200) {
+        setErroAcao('Não foi possível excluir o lançamento.');
+        return;
+      }
+      onChanged();
+    } catch {
+      setErroAcao('Não foi possível conectar à API.');
+    } finally {
+      setAcaoEmAndamento(null);
+    }
+  }
+
   return (
     <section className="transacoes" aria-label="Lançamentos do mês">
       <h2>Lançamentos</h2>
@@ -141,6 +199,7 @@ export default function TransactionList({ month, refreshKey }: TransactionListPr
       {erroCategorias && (
         <p role="alert">Não foi possível carregar as categorias.</p>
       )}
+      {erroAcao !== null && <p role="alert">{erroAcao}</p>}
       {estado.situacao === 'carregando' && <p>Carregando lançamentos…</p>}
       {estado.situacao === 'erro' && (
         <p role="alert">Não foi possível carregar os lançamentos.</p>
@@ -166,6 +225,7 @@ export default function TransactionList({ month, refreshKey }: TransactionListPr
                     STATUS_TEXTO[transaction.status],
                     transaction.isFixed ? 'Fixo' : null,
                   ].filter((parte) => parte !== null);
+                  const ocupado = acaoEmAndamento === transaction.id;
                   return (
                     <li key={transaction.id}>
                       <span className="transacoes__valor">
@@ -175,6 +235,31 @@ export default function TransactionList({ month, refreshKey }: TransactionListPr
                       <span className="transacoes__detalhes">
                         {detalhes.join(' · ')}
                       </span>
+                      <div className="transacoes__acoes">
+                        <button
+                          type="button"
+                          disabled={ocupado}
+                          onClick={() => alternarStatus(transaction)}
+                        >
+                          {transaction.status === 'PAGO'
+                            ? 'Marcar pendente'
+                            : 'Marcar pago'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={ocupado}
+                          onClick={() => onEdit(transaction)}
+                        >
+                          Editar
+                        </button>
+                        <button
+                          type="button"
+                          disabled={ocupado}
+                          onClick={() => excluir(transaction)}
+                        >
+                          Excluir
+                        </button>
+                      </div>
                     </li>
                   );
                 })}
