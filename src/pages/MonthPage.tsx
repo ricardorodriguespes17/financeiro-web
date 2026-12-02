@@ -4,16 +4,17 @@ import MonthNavigator from '../components/MonthNavigator';
 import type { Month } from '../components/MonthNavigator';
 import MonthSummary from '../components/MonthSummary';
 import TransactionList from '../components/TransactionList';
+import TransactionSheet from '../components/TransactionSheet';
 import { setToken } from '../lib/api';
 
-// Página do mês: navegação entre meses + resumo + lista de lançamentos.
-// O `refreshKey` serve para o resumo e a lista recarregarem depois que um
-// lançamento for criado, editado, excluído ou tiver o Status mudado (telas
-// 5.7/5.8 chamam `_setRefreshKey` após cada ação bem-sucedida).
+// Página do mês: navegação entre meses + resumo + lista de lançamentos +
+// folha de lançamento rápido. O `refreshKey` recarrega resumo e lista
+// depois de criar, editar, excluir ou mudar o Status de um lançamento.
 export default function MonthPage() {
   const navigate = useNavigate();
   const [month, setMonth] = useState<Month | null>(null);
-  const [refreshKey, _setRefreshKey] = useState(0);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [sheetAberta, setSheetAberta] = useState(false);
 
   function sair() {
     setToken(null);
@@ -24,9 +25,22 @@ export default function MonthPage() {
     <main>
       <h1>Gestor Financeiro</h1>
       <MonthNavigator onChange={setMonth} />
+      <button type="button" onClick={() => setSheetAberta(true)}>
+        Nova movimentação
+      </button>
       {month !== null && <MonthSummary month={month} refreshKey={refreshKey} />}
       {month !== null && (
         <TransactionList month={month} refreshKey={refreshKey} />
+      )}
+      {sheetAberta && month !== null && (
+        <TransactionSheet
+          month={month}
+          onClose={() => setSheetAberta(false)}
+          onSaved={() => {
+            setSheetAberta(false);
+            setRefreshKey((chave) => chave + 1);
+          }}
+        />
       )}
       <button type="button" onClick={sair}>
         Sair

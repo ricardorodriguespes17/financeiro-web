@@ -105,6 +105,97 @@ button[type='submit'] {
   font-size: 0.875rem;
 }
 
+/* Folha de lançamento rápido (bottom sheet). */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.sheet {
+  width: 100%;
+  max-width: 30rem;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 1rem;
+  border-radius: 12px 12px 0 0;
+  background: #fff;
+}
+
+.sheet__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sheet__header h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.sheet__header button {
+  padding: 0.25rem 0.5rem;
+}
+
+.sheet form {
+  max-width: none;
+  margin-top: 0.75rem;
+}
+
+.sheet__tipo {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.sheet__tipo button {
+  flex: 1;
+}
+
+.sheet__tipo button[aria-pressed='true'],
+.sheet__categorias button[aria-pressed='true'] {
+  font-weight: bold;
+  outline: 2px solid #333;
+}
+
+.sheet__categorias {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.25rem 0;
+  padding: 0;
+  border: 0;
+}
+
+.sheet__categorias legend {
+  margin-bottom: 0.25rem;
+  font-size: 0.875rem;
+}
+
+.sheet__toggle {
+  align-self: flex-start;
+  padding: 0.25rem 0;
+  border: 0;
+  background: none;
+  color: #333;
+  text-align: left;
+}
+
+.sheet__detalhes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.sheet__fixo {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .month-nav {
   display: flex;
   align-items: center;
