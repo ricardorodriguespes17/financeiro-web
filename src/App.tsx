@@ -3,7 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { getToken } from './lib/api';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
-import HealthPage from './pages/HealthPage';
+import MonthPage from './pages/MonthPage';
 
 // Sem token na sessão, o acesso a rotas protegidas vai para o login.
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -22,7 +22,7 @@ export default function App() {
         path="/"
         element={
           <RequireAuth>
-            <HealthPage />
+            <MonthPage />
           </RequireAuth>
         }
       />
