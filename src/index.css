@@ -102,6 +102,11 @@ button[type='submit'] {
   border-bottom: 1px solid #ddd;
 }
 
+.transacoes__nome {
+  /* Nome pode ter até 50 caracteres: quebra em vez de estourar a largura. */
+  overflow-wrap: anywhere;
+}
+
 .transacoes__valor {
   font-weight: bold;
 }

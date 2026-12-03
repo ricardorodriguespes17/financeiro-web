@@ -57,6 +57,7 @@ export default function TransactionSheet({
   const editando = transaction !== undefined;
 
   const [tipo, setTipo] = useState<Tipo>(transaction?.type ?? 'DESPESA');
+  const [nome, setNome] = useState(transaction?.name ?? '');
   const [valorCents, setValorCents] = useState(transaction?.amountCents ?? 0);
   const [categoriaId, setCategoriaId] = useState<string | null>(
     transaction?.category?.id ?? null,
@@ -124,6 +125,11 @@ export default function TransactionSheet({
     if (!salvavel || salvando) {
       return;
     }
+    const nomeLimpo = nome.trim();
+    if (nomeLimpo === '') {
+      setErro('Informe o nome do lançamento.');
+      return;
+    }
     setErro(null);
     setSalvando(true);
     try {
@@ -136,6 +142,7 @@ export default function TransactionSheet({
           day: Number(dia),
           status,
           isFixed: fixo,
+          name: nomeLimpo,
           ...(tipo === 'DESPESA' && categoriaId !== null
             ? { categoryId: categoriaId }
             : {}),
@@ -163,6 +170,7 @@ export default function TransactionSheet({
         type: tipo,
         amountCents: valorCents,
         day: Number(dia),
+        name: nomeLimpo,
         ...(tipo === 'DESPESA' && categoriaId !== null
           ? { categoryId: categoriaId }
           : {}),
@@ -263,6 +271,16 @@ export default function TransactionSheet({
               </button>
             </div>
           )}
+
+          <label>
+            Nome
+            <input
+              type="text"
+              value={nome}
+              maxLength={50}
+              onChange={(evento) => setNome(evento.target.value)}
+            />
+          </label>
 
           <MoneyInput
             valueCents={valorCents}

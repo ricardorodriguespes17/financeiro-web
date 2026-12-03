@@ -81,6 +81,7 @@ function criarApiSimulada() {
           type: corpo?.type === 'RECEITA' ? 'RECEITA' : 'DESPESA',
           status: 'PENDENTE',
           isFixed: corpo?.isFixed === true,
+          name: String(corpo?.name ?? ''),
           category:
             categoria === null
               ? null
@@ -134,8 +135,10 @@ describe('lançamento rápido', () => {
       screen.getByRole('dialog', { name: 'Nova movimentação' }),
     ).toBeInTheDocument();
 
-    // Valor digitado em centavos, exibido em BRL.
-    const campoValor = screen.getByRole('textbox');
+    // Nome digitado (obrigatório) e valor digitado em centavos, exibido em BRL.
+    await user.type(screen.getByLabelText('Nome'), 'Mercado do mês');
+
+    const campoValor = screen.getByDisplayValue('R$ 0,00');
     await user.type(campoValor, '1590');
     expect(campoValor).toHaveValue('R$ 15,90');
 
@@ -152,6 +155,7 @@ describe('lançamento rápido', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
     expect(await screen.findByText('- R$ 15,90')).toBeInTheDocument();
+    expect(screen.getByText('Mercado do mês')).toBeInTheDocument();
     expect(
       screen.getByText('Despesa · Mercado · Pendente'),
     ).toBeInTheDocument();
@@ -166,6 +170,7 @@ describe('lançamento rápido', () => {
       type: 'DESPESA',
       amountCents: 1590,
       day: DIA,
+      name: 'Mercado do mês',
       categoryId: 'cat-mercado',
       isFixed: false,
     });

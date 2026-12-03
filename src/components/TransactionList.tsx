@@ -16,6 +16,7 @@ export interface Transaction {
   type: 'DESPESA' | 'RECEITA';
   status: 'PENDENTE' | 'PAGO';
   isFixed: boolean;
+  name: string;
   category: { id: string; name: string } | null;
   month: { year: number; month: number };
 }
@@ -231,6 +232,7 @@ export default function TransactionList({
                   const ocupado = acaoEmAndamento === transaction.id;
                   return (
                     <li key={transaction.id}>
+                      <span className="transacoes__nome">{transaction.name}</span>
                       <span className="transacoes__valor">
                         {transaction.type === 'DESPESA' ? '-' : '+'}{' '}
                         {formatCents(transaction.amountCents)}
