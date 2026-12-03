@@ -12,7 +12,9 @@ interface ResumoProps {
 
 interface CategoriaResumo {
   name: string;
+  spentCents: number;
   limitCents: number | null;
+  percentUsed: number | null;
 }
 
 interface ResumoData {
@@ -61,7 +63,12 @@ export default function MonthSummary({ month, refreshKey }: ResumoProps) {
           saldoMes: body.data.saldo_mes_cents,
           saldoAtual: body.data.saldo_atual_cents,
           categorias: Object.entries(body.data.categorias).map(
-            ([name, dados]) => ({ name, limitCents: dados.limit_cents }),
+            ([name, dados]) => ({
+              name,
+              spentCents: dados.spent_cents,
+              limitCents: dados.limit_cents,
+              percentUsed: dados.percent_used,
+            }),
           ),
         });
       } catch {
@@ -104,16 +111,70 @@ export default function MonthSummary({ month, refreshKey }: ResumoProps) {
             <>
               <h3 className="resumo__limites-titulo">Limites</h3>
               <ul className="resumo__limites">
-                {estado.categorias.map((categoria) => (
-                  <li key={categoria.name}>
-                    <span>{categoria.name}</span>
-                    <span>
-                      {categoria.limitCents === null
-                        ? 'Sem limite'
-                        : formatCents(categoria.limitCents)}
-                    </span>
-                  </li>
-                ))}
+                {estado.categorias.map((categoria) => {
+                  // Sem Limite: mostra só o gasto da Categoria.
+                  if (categoria.limitCents === null) {
+                    return (
+                      <li key={categoria.name} className="resumo__limite">
+                        <div className="resumo__limite-cabecalho">
+                          <span className="resumo__limite-nome">
+                            {categoria.name}
+                          </span>
+                          <span className="resumo__limite-gasto">
+                            Gasto {formatCents(categoria.spentCents)}
+                          </span>
+                        </div>
+                      </li>
+                    );
+                  }
+
+                  const percentual = categoria.percentUsed;
+                  const excedido = percentual !== null && percentual > 100;
+                  const largura =
+                    percentual === null ? 0 : Math.min(percentual, 100);
+                  return (
+                    <li
+                      key={categoria.name}
+                      className={`resumo__limite${excedido ? ' resumo__limite--excedido' : ''}`}
+                    >
+                      <div className="resumo__limite-cabecalho">
+                        <span className="resumo__limite-nome">
+                          {categoria.name}
+                        </span>
+                        <span className="resumo__limite-percentual">
+                          {percentual === null
+                            ? '—'
+                            : `${Math.round(percentual)}%`}
+                        </span>
+                      </div>
+                      <span className="resumo__limite-valores">
+                        Gasto {formatCents(categoria.spentCents)} · Limite{' '}
+                        {formatCents(categoria.limitCents)}
+                      </span>
+                      <div
+                        className="resumo__barra"
+                        role="progressbar"
+                        aria-label={`${categoria.name}: uso do limite`}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={Math.round(largura)}
+                        aria-valuetext={
+                          percentual === null
+                            ? 'Sem percentual'
+                            : `${Math.round(percentual)}% do limite usado`
+                        }
+                      >
+                        <div
+                          className="resumo__barra-preenchida"
+                          style={{ width: `${largura}%` }}
+                        />
+                      </div>
+                      {excedido && (
+                        <p className="resumo__excedido">Acima do limite</p>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             </>
           )}

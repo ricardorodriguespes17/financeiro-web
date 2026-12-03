@@ -88,10 +88,57 @@ button[type='submit'] {
 }
 
 .resumo__limites li {
+  padding: 0.375rem 0;
+}
+
+.resumo__limite-cabecalho {
   display: flex;
   justify-content: space-between;
-  gap: 1rem;
-  padding: 0.25rem 0;
+  gap: 0.5rem;
+}
+
+.resumo__limite-nome {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.resumo__limite-percentual {
+  font-weight: 600;
+}
+
+.resumo__limite-gasto,
+.resumo__limite-valores {
+  display: block;
+  font-size: 0.875rem;
+  color: #444;
+}
+
+.resumo__barra {
+  height: 0.5rem;
+  margin-top: 0.25rem;
+  border-radius: 999px;
+  background: #e5e5e5;
+  overflow: hidden;
+}
+
+.resumo__barra-preenchida {
+  height: 100%;
+  background: #2e7d32;
+}
+
+.resumo__limite--excedido .resumo__limite-percentual {
+  color: #b00020;
+}
+
+.resumo__limite--excedido .resumo__barra-preenchida {
+  background: #b00020;
+}
+
+.resumo__excedido {
+  margin: 0.25rem 0 0;
+  color: #b00020;
+  font-size: 0.875rem;
+  font-weight: bold;
 }
 
 .limites {
