@@ -1,5 +1,5 @@
 import { MemoryRouter } from 'react-router-dom';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import MonthPage from './MonthPage';
@@ -55,14 +55,18 @@ function criarApiSimulada() {
       if (metodo === 'GET' && url.endsWith('/api/v1/categories')) {
         return resposta(200, { data: CATEGORIAS });
       }
-      if (metodo === 'GET' && url.endsWith('/balance-atual')) {
+      if (metodo === 'GET' && url.endsWith('/resumo')) {
         return resposta(200, {
-          data: { balance_cents: 0, balance: 'R$ 0,00', year: ANO, month: MES },
-        });
-      }
-      if (metodo === 'GET' && url.endsWith('/balance')) {
-        return resposta(200, {
-          data: { balance_cents: 0, balance: 'R$ 0,00', year: ANO, month: MES },
+          data: {
+            saldo_mes_cents: 0,
+            saldo_atual_cents: 0,
+            categorias: {
+              Essencial: { spent_cents: 0, limit_cents: null, percent_used: null },
+              Mercado: { spent_cents: 0, limit_cents: null, percent_used: null },
+              Lazer: { spent_cents: 0, limit_cents: null, percent_used: null },
+              Transporte: { spent_cents: 0, limit_cents: null, percent_used: null },
+            },
+          },
         });
       }
       if (
@@ -138,7 +142,8 @@ describe('lançamento rápido', () => {
     // Nome digitado (obrigatório) e valor digitado em centavos, exibido em BRL.
     await user.type(screen.getByLabelText('Nome'), 'Mercado do mês');
 
-    const campoValor = screen.getByDisplayValue('R$ 0,00');
+    const folha = screen.getByRole('dialog', { name: 'Nova movimentação' });
+    const campoValor = within(folha).getByDisplayValue('R$ 0,00');
     await user.type(campoValor, '1590');
     expect(campoValor).toHaveValue('R$ 15,90');
 

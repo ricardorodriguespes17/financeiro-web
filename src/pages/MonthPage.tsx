@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import MonthNavigator from '../components/MonthNavigator';
 import type { Month } from '../components/MonthNavigator';
+import MonthLimits from '../components/MonthLimits';
 import MonthSummary from '../components/MonthSummary';
 import TransactionList from '../components/TransactionList';
 import type { Transaction } from '../components/TransactionList';
@@ -42,6 +43,7 @@ export default function MonthPage() {
         Nova movimentação
       </button>
       {month !== null && <MonthSummary month={month} refreshKey={refreshKey} />}
+      {month !== null && <MonthLimits month={month} onSaved={recarregar} />}
       {month !== null && (
         <TransactionList
           month={month}
